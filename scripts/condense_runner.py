@@ -75,10 +75,13 @@ def main() -> None:
         raise RuntimeError("CT_KAFKA_PASSWORD environment variable is required! Set it in Condense '+ Add Variables'.")
 
     config = Config()
-    logger.info("Ensuring auniqueteamname_ topics exist on %s...", config.kafka_bootstrap_servers)
-    created = ensure_topics_exist(config, num_partitions=4, replication_factor=1, use_prefix=True)
-    if created:
-        logger.info("Created topics: %s", created)
+    logger.info("Connecting to Condense Kafka on %s...", config.kafka_bootstrap_servers)
+    try:
+        created = ensure_topics_exist(config, num_partitions=4, replication_factor=1, use_prefix=True)
+        if created:
+            logger.info("Created topics: %s", created)
+    except Exception as exc:
+        logger.info("Topic metadata check skipped (topics must be pre-created in Kafka portal): %s", exc)
 
     # Build reference network metadata for transforms
     ref_engine = SimEngine(config, seed=args.seed, duration_sec=60)
