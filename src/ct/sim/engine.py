@@ -151,22 +151,27 @@ class SimEngine:
         self.view = ObservableSimulationView(connectors_meta, self.sites, self.graph)
         self.events: List[Any] = []
         self.session_events: List[VehicleSessionEvent] = []
+        self._stepper_initialized = False
+        self._requests: List[VehicleRequestEvent] = []
+        self._req_idx = 0
+        self._next_heartbeat_sec = 0
+        self._hb_rng: Optional[np.random.RandomState] = None
 
-    def run(self, policy: Policy) -> List[Any]:
-        """Execute closed-loop simulation under given policy."""
+    def init_stepper(self) -> None:
+        """Initialize incremental simulation state."""
+        if self._stepper_initialized:
+            return
         demand_gen = VehicleDemandGenerator(self.config, seed=self.seed)
-        requests = demand_gen.generate_requests(self.start_ts, self.duration_sec)
-
-        # Simulation timeline variables
-        current_ts = self.start_ts
-        heartbeat_interval_sec = self.config.heartbeat_interval_sec
-        next_heartbeat_sec = 0
+        self._requests = demand_gen.generate_requests(self.start_ts, self.duration_sec)
+        self._req_idx = 0
+        self._next_heartbeat_sec = 0
+        self._hb_rng = np.random.RandomState(self.seed + 1)
 
         # Generate initial heartbeat status for all connectors
-        hb_rng = np.random.RandomState(self.seed + 1)
+        current_ts = self.start_ts
         for c_id, conn in self.connectors.items():
             state = self.schedule.get_effective_state(conn, current_ts)
-            rep_status = self.heartbeat_gen.sample_reported_status(state, conn.is_occupied, hb_rng)
+            rep_status = self.heartbeat_gen.sample_reported_status(state, conn.is_occupied, self._hb_rng)
             ev = ChargerStatusEvent(
                 event_ts=current_ts,
                 connector_id=c_id,
@@ -175,42 +180,53 @@ class SimEngine:
             )
             self.events.append(ev)
             self.view.record_status(ev)
+        self._next_heartbeat_sec += self.config.heartbeat_interval_sec
+        self._stepper_initialized = True
 
-        # Process vehicle requests sequentially
-        for req in requests:
+    def _emit_heartbeats_up_to(self, target_sec: float) -> List[ChargerStatusEvent]:
+        """Emit periodic heartbeats up to target_sec."""
+        emitted: List[ChargerStatusEvent] = []
+        heartbeat_interval_sec = self.config.heartbeat_interval_sec
+        while self._next_heartbeat_sec <= target_sec:
+            hb_ts = self.start_ts + int(self._next_heartbeat_sec * 1000)
+            for c_id, conn in self.connectors.items():
+                if conn.is_occupied and conn.occupied_until_ts <= hb_ts:
+                    conn.is_occupied = False
+                state = self.schedule.get_effective_state(conn, hb_ts)
+                rep_status = self.heartbeat_gen.sample_reported_status(
+                    state, conn.is_occupied, self._hb_rng
+                )
+                hb_ev = ChargerStatusEvent(
+                    event_ts=hb_ts,
+                    connector_id=c_id,
+                    site_id=conn.site_id,
+                    reported_status=rep_status,
+                )
+                self.events.append(hb_ev)
+                self.view.record_status(hb_ev)
+                emitted.append(hb_ev)
+            self._next_heartbeat_sec += heartbeat_interval_sec
+        return emitted
+
+    def step_until(self, target_sec: float, policy: Policy) -> List[Any]:
+        """Advance simulation up to target_sec and return newly generated events."""
+        self.init_stepper()
+        start_len = len(self.events)
+
+        while self._req_idx < len(self._requests):
+            req = self._requests[self._req_idx]
             req_time_sec = (req.event_ts - self.start_ts) / 1000.0
+            if req_time_sec > target_sec:
+                break
 
-            # Emit periodic heartbeats up to req_time_sec
-            while next_heartbeat_sec <= req_time_sec:
-                hb_ts = self.start_ts + int(next_heartbeat_sec * 1000)
-                for c_id, conn in self.connectors.items():
-                    # Release occupancy if completed
-                    if conn.is_occupied and conn.occupied_until_ts <= hb_ts:
-                        conn.is_occupied = False
-
-                    state = self.schedule.get_effective_state(conn, hb_ts)
-                    rep_status = self.heartbeat_gen.sample_reported_status(
-                        state, conn.is_occupied, hb_rng
-                    )
-                    hb_ev = ChargerStatusEvent(
-                        event_ts=hb_ts,
-                        connector_id=c_id,
-                        site_id=conn.site_id,
-                        reported_status=rep_status,
-                    )
-                    self.events.append(hb_ev)
-                    self.view.record_status(hb_ev)
-                next_heartbeat_sec += heartbeat_interval_sec
-
+            self._emit_heartbeats_up_to(req_time_sec)
             self.events.append(req)
+            self._req_idx += 1
 
-            # Policy selects candidate connectors
             ranked_connector_ids = policy.choose(req, self.view)
             if not ranked_connector_ids:
-                # No connector found, vehicle leaves
                 continue
 
-            # Vehicle attempts candidate connectors (up to 3 follow-ups)
             max_attempts = min(3, len(ranked_connector_ids))
             vehicle_current_ts = req.event_ts
 
@@ -219,21 +235,17 @@ class SimEngine:
                 target_conn = self.connectors[target_conn_id]
                 site = self.sites[target_conn.site_id]
 
-                # Travel time to site
                 travel_sec = self.graph.travel_time_sec(
                     req.current_lat, req.current_lon, site.lat, site.lon
                 )
                 arrival_ts = vehicle_current_ts + int(travel_sec * 1000)
 
-                # Check if connector freed up
                 if target_conn.is_occupied and target_conn.occupied_until_ts <= arrival_ts:
                     target_conn.is_occupied = False
 
-                # Evaluate attempt outcome using Common Random Numbers
                 attempt_rng = make_attempt_rng(self.seed, req.vehicle_id, attempt_no)
                 state = self.schedule.get_effective_state(target_conn, arrival_ts)
 
-                # 1. Check vehicle-side independent failure
                 veh_fail = attempt_rng.uniform(0.0, 1.0) < self.config.vehicle_failure_rate
                 if veh_fail:
                     outcome = SessionOutcome.FAILED
@@ -243,7 +255,6 @@ class SimEngine:
                     failure_reason = "vehicle_handshake_fault"
                     vehicle_current_ts = arrival_ts + int(self.config.timeout_cost_sec * 1000)
                 else:
-                    # 2. Check charger state mechanics
                     if state == HiddenState.HEALTHY:
                         success = attempt_rng.uniform(0.0, 1.0) < self.config.p_start_healthy
                         if success:
@@ -257,7 +268,6 @@ class SimEngine:
                             duration_sec = round((energy_needed_kwh / delivered_kw) * 3600.0, 1)
                             time_to_current = round(attempt_rng.uniform(3.0, 8.0), 1)
                             failure_reason = None
-                            # Mark connector occupied
                             target_conn.is_occupied = True
                             target_conn.occupied_until_ts = arrival_ts + int(duration_sec * 1000)
                         else:
@@ -333,9 +343,15 @@ class SimEngine:
                 self.view.record_session(sess_ev)
 
                 if outcome == SessionOutcome.STARTED:
-                    # Successfully started charging; vehicle completes request
                     break
 
+        self._emit_heartbeats_up_to(target_sec)
+        return self.events[start_len:]
+
+    def run(self, policy: Policy) -> List[Any]:
+        """Execute closed-loop simulation under given policy."""
+        self.init_stepper()
+        self.step_until(float(self.duration_sec), policy)
         return self.events
 
 

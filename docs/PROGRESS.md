@@ -8,6 +8,29 @@
 
 ---
 
+## Log Entry: 2026-11-29 (Prompt 7 Complete - FastAPI WebSocket Backend & React MapLibre UI)
+
+### What Changed:
+1. **Incremental Stepping Support (`src/ct/sim/engine.py`)**:
+   - Added `init_stepper()` and `step_until()` on `SimEngine` so live dashboards step identically to batch evaluations under Common Random Numbers.
+2. **Backend (`src/ct/api/ab_world.py`, `src/ct/api/server.py`)**:
+   - Implemented `ABWorldRunner` executing Arm A (`ReportedStatusPolicy`) and Arm D (`BeliefPolicy` + transform wrappers + `LatencyTracker`) side-by-side on identical seeds and fault schedules.
+   - Implemented FastAPI server with `/ws` WebSocket push and REST control endpoints (`/api/control/scenario`, `/api/control/inject`, `/api/control/acceleration`, `/api/control/pause`, `/api/control/step`, `/api/control/reset`).
+   - Added `tests/test_api.py` verifying identical A/B request streams, WebSocket JSON schema, and live fault injection (`3 passed`).
+3. **Frontend (`web/`)**:
+   - Built React + Vite + MapLibre GL dashboard (`web/src/App.jsx`, `DualRingMap.jsx`, `ConnectorDetail.jsx`).
+   - Dual-ring site markers: outer ring = reported status (color + solid/dashed/dotted stroke), inner core = belief `p_start` (color + circle/diamond/X shape).
+   - Live A vs D wasted trips/minutes counters, pipeline latency p50/p95 gauge, cluster alert feed with grouped tickets & `[Heuristic]` hints, ranked repair queue, connector detail evidence timeline, permanent `SIMULATED DATA` banner, and clearly labelled `REPLAY (DEV ONLY)` mode badge.
+   - Verified `web/src/App.test.jsx` (`2 passed`: empty state and recorded fixture) and `vite build`.
+
+### What is Unverified:
+- Live Condense broker dial (`20.219.168.118:9093`) and visual browser screenshots in healthy/outage/recovered states (can be run locally via `uvicorn ct.api.server:app` + `cd web && npm run dev`).
+
+### Next Step:
+- Execute **Prompt 8** (load test, README with auto-embedded tables & disclosures, `docs/DEMO.md`, `docs/SUBMISSION.md`, and Discord/social post draft).
+
+---
+
 ## Log Entry: 2026-11-29 (Prompt 0 & Prompt 6 Complete - Condense Pipeline Adapters)
 
 ### What Changed:
