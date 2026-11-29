@@ -57,7 +57,8 @@ class VehicleDemandGenerator:
             req_counter += 1
 
             lat = float(self.rng.uniform(self.config.lat_min, self.config.lat_max))
-            lon = float(self.rng.uniform(self.config.lon_min, self.config.lon_max))
+            max_land_lon = 80.24 + 0.05 * ((lat - 12.85) / 0.35)
+            lon = float(self.rng.uniform(self.config.lon_min, min(self.config.lon_max, max_land_lon)))
             battery_kwh = float(self.rng.choice([40.0, 60.0, 75.0, 100.0]))
             current_soc = float(self.rng.uniform(0.12, 0.28))
             target_soc = 0.80
