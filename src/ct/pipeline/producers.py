@@ -50,7 +50,7 @@ def build_kafka_client_config(
     if local_bootstrap:
         return {"bootstrap.servers": local_bootstrap}
 
-    password = os.environ.get("CT_KAFKA_PASSWORD", "")
+    password = os.environ.get("CT_KAFKA_PASSWORD", "").strip()
     return {
         "bootstrap.servers": config.kafka_bootstrap_servers,
         "security.protocol": config.kafka_security_protocol,
