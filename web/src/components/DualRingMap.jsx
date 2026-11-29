@@ -29,24 +29,24 @@ function buildMarkerSvg(connector, isSelected) {
   const outer = getOuterRingStyle(connector.reported_status)
   const inner = getInnerGlyph(connector.p_start)
   const disagrees = connector.reported_status === 'AVAILABLE' && connector.p_start < 0.5
-  const size = isSelected ? 32 : 24
+  const size = isSelected ? 26 : 18
 
   let innerShapeSvg = ''
   if (inner.shape === 'circle') {
-    innerShapeSvg = `<circle cx="14" cy="14" r="5" fill="${inner.fill}" />`
+    innerShapeSvg = `<circle cx="12" cy="12" r="3.6" fill="${inner.fill}" />`
   } else if (inner.shape === 'diamond') {
-    innerShapeSvg = `<polygon points="14,7.5 20.5,14 14,20.5 7.5,14" fill="${inner.fill}" />`
+    innerShapeSvg = `<polygon points="12,7 17,12 12,17 7,12" fill="${inner.fill}" />`
   } else {
     innerShapeSvg = `
-      <circle cx="14" cy="14" r="6" fill="${inner.fill}" />
-      <path d="M11.2 11.2 L16.8 16.8 M16.8 11.2 L11.2 16.8" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+      <circle cx="12" cy="12" r="4.8" fill="${inner.fill}" />
+      <path d="M9.8 9.8 L14.2 14.2 M14.2 9.8 L9.8 14.2" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" />
     `
   }
 
   return `
-    <svg width="${size}" height="${size}" viewBox="0 0 28 28" style="cursor:pointer;filter:${disagrees ? 'drop-shadow(0 0 6px rgba(244,63,94,0.85))' : 'none'}">
-      ${isSelected ? '<circle cx="14" cy="14" r="13" fill="none" stroke="#fafafa" stroke-width="1.4" />' : ''}
-      <circle cx="14" cy="14" r="10" fill="#09090b" stroke="${outer.stroke}" stroke-width="2.6" stroke-dasharray="${outer.dasharray}" />
+    <svg width="${size}" height="${size}" viewBox="0 0 24 24" style="cursor:pointer;filter:${disagrees ? 'drop-shadow(0 0 5px rgba(244,63,94,0.9))' : 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))'}">
+      ${isSelected ? '<circle cx="12" cy="12" r="11" fill="none" stroke="#fafafa" stroke-width="1.4" />' : ''}
+      <circle cx="12" cy="12" r="8.2" fill="rgba(9,9,11,0.85)" stroke="${outer.stroke}" stroke-width="2" stroke-dasharray="${outer.dasharray}" />
       ${innerShapeSvg}
     </svg>
   `
@@ -88,8 +88,8 @@ export default function DualRingMap({ connectors, selectedId, onSelectConnector 
             },
           ],
         },
-        center: [80.225, 13.025],
-        zoom: 11.2,
+        center: [80.19, 13.025],
+        zoom: 11.4,
       })
       mapInstanceRef.current = map
     } catch {

@@ -103,8 +103,8 @@ def build_synthetic_network(
     for site_idx in range(config.num_sites):
         site_id = f"site_{site_idx + 1:03d}"
         lat = rng.uniform(config.lat_min, config.lat_max)
-        # Keep sites west of Chennai's diagonal Bay of Bengal coastline
-        max_land_lon = 80.24 + 0.05 * ((lat - 12.85) / 0.35)
+        # Keep sites safely inland (west of Chennai's Bay of Bengal coastline)
+        max_land_lon = 80.22 + 0.035 * ((lat - 12.85) / 0.35)
         lon = rng.uniform(config.lon_min, min(config.lon_max, max_land_lon))
         site_operator = rng.choice(operators)
 
