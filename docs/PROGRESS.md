@@ -8,6 +8,27 @@
 
 ---
 
+## Log Entry: 2026-11-29 (Prompt 8 Complete - Hardening, Load Test, Demo & Submission Docs)
+
+### What Changed:
+1. **Load Test (`scripts/load_test.py`)**:
+   - Measured streaming transform throughput across `[100, 500, 1000, 2000, 3500, 5000]` events/sec on `2026-11-29` (Windows 11, Python 3.13.15).
+   - Highest passing rate under `500.0 ms` p95 target: **5,000 events/sec** (`p50: 0.00 ms`, `p95: 1.00 ms`).
+2. **Documentation & Packaging**:
+   - `README.md`: Added problem statement, exact claim, Mermaid architecture diagram, run steps, embedded dev-seed results & losses, load test & producer-kill outcomes, Limitations, Prior Art, pre-existing work disclosure, and MIT license.
+   - `docs/DEMO.md`: Complete 3-minute live demo script covering silent dead-ends, firmware bug injection, cluster alerts, grouped repair tickets, A vs D counters, and honest limitations.
+   - `docs/SUBMISSION.md`: Final submission checklist with `CONFIRM` markers for kickoff rule checks.
+   - `docs/DISCORD_POST.md`: Honest social/Discord announcement draft.
+
+### What is Unverified:
+- Fresh-clone smoke test in a separate directory, live Condense broker dial (`20.219.168.118:9093`) from inside Condense Cloud, `docs/ORGANIZER_REPLY.md` confirmation, and kickoff `CONFIRM` checklist items in `docs/SUBMISSION.md`.
+- Frozen evaluation seeds `100-119` remain unexecuted per `docs/PREREG.md`.
+
+### Next Step:
+- Run the backend + frontend UI locally for the 3-minute demo video recording and complete the Google Form submission.
+
+---
+
 ## Log Entry: 2026-11-29 (Prompt 7 Complete - FastAPI WebSocket Backend & React MapLibre UI)
 
 ### What Changed:
