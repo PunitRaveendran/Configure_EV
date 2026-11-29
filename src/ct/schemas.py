@@ -14,6 +14,7 @@ TOPIC_CONNECTOR_BELIEF = "connector.belief"
 TOPIC_CLUSTER_ALERT = "cluster.alert"
 TOPIC_ROUTE_DECISION = "route.decision"
 TOPIC_OPS_TICKET = "ops.ticket"
+TOPIC_CT_EVENTS = "ct.events"
 
 ALL_TOPICS = (
     TOPIC_CHARGER_STATUS,
@@ -67,6 +68,8 @@ class EventBase(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     event_ts: int = Field(description="Event timestamp (UTC unix milliseconds)")
+    ingest_ts: Optional[int] = Field(default=None, description="Pipeline ingest timestamp (UTC unix ms)")
+    emit_ts: Optional[int] = Field(default=None, description="Pipeline emit timestamp (UTC unix ms)")
 
     @property
     def key(self) -> str:
@@ -207,3 +210,14 @@ class OpsTicketEvent(EventBase):
     @property
     def key(self) -> str:
         return self.ticket_id
+
+
+class StreamEventEnvelope(EventBase):
+    """Multiplexed envelope for Fallback Ladder Rung (c) on ct.events topic."""
+    kind: str  # "charger_status" or "vehicle_session"
+    connector_id: str
+    payload: dict
+
+    @property
+    def key(self) -> str:
+        return self.connector_id

@@ -8,6 +8,40 @@
 
 ---
 
+## Log Entry: 2026-11-29 (Prompt 0 & Prompt 6 Complete - Condense Pipeline Adapters)
+
+### What Changed:
+1. **Condense Recon (`CONDENSE_NOTES.md`)**:
+   - Documented Condense Core Release v3.0.0 workspace (`AUniqueteamname`), cluster (`Hackathon` at `20.219.168.118:9093`), `SASL_PLAINTEXT` / `SCRAM-SHA-512` auth, and mandatory `auniqueteamname_` topic/group ACL prefix.
+   - Selected **Fallback Ladder Rung (c)** (`auniqueteamname_ct.events` multiplexed stream keyed by `connector_id` with `kind` field), with upward compatibility for Rung (a).
+2. **Schemas & Config (`src/ct/schemas.py`, `src/ct/config.py`)**:
+   - Added `ingest_ts` and `emit_ts` optional fields on `EventBase` for end-to-end pipeline latency tracking.
+   - Added `TOPIC_CT_EVENTS` and `StreamEventEnvelope` for Rung (c).
+   - Added Kafka/Condense parameters in `Config` (`kafka_bootstrap_servers`, `kafka_topic_prefix`, `late_event_tolerance_sec=60.0`), reading password via `CT_KAFKA_PASSWORD` env var (no secrets in repo).
+3. **Condense Pipeline Adapters (`src/ct/pipeline/`)**:
+   - `producers.py`: `EventProducer` with `ingest_ts` stamping, partition key enforcement, Rung (c) multiplexing, JSONL replay, and live simulation streaming.
+   - `transforms.py`: Thin wrappers (`BeliefTransformWrapper`, `ScanTransformWrapper`, `RouteTransformWrapper`, `TicketTransformWrapper`) calling `src/ct/core` exclusively, enforcing 60s late-event watermark without crashing, and stamping `emit_ts`.
+   - `consumers.py`: `OutputConsumer` and `LatencyTracker` computing rolling `emit_ts - ingest_ts` p50/p95 latencies.
+4. **Resilience, Local Dev, & Deployment Docs**:
+   - `scripts/kill_producer.sh`: Verified mid-run producer termination decays beliefs smoothly toward prior (`0.0388 -> 0.5839` over 2h silence) without freezing or crashing.
+   - `docker-compose.yml`: Local Redpanda setup for offline dev/CI only (explicitly marked as not the submission pipeline).
+   - `docs/DEPLOY.md`: Step-by-step Condense deployment guide.
+5. **Tests (`tests/test_pipeline.py`)**:
+   - Verified `BeliefTransformWrapper` matches direct `HMMBeliefEstimator` calls (`abs=1e-9`).
+   - Verified Rung (c) envelope deserialization and partition keys (`connector_id` / `vehicle_id`).
+   - Verified late-event (>60s) graceful drop without crash.
+   - Verified `LatencyTracker` p50/p95 computation.
+   - Full suite: `41 passed in 32.25s`.
+
+### What is Unverified:
+- Live Condense broker dial (`20.219.168.118:9093`) timed out from local Windows host (likely Azure NSG / IP allowlist or internal Condense runner access). Will test from Condense Application runner or check IP allowlist.
+- Backend (FastAPI + WebSocket) and Frontend (React + MapLibre GL) UI (**Prompt 7**).
+
+### Next Step:
+- Build **Prompt 7** (FastAPI WebSocket backend + React + MapLibre GL map UI with dual-ring connectors, live A/B comparison, and REPLAY dev mode).
+
+---
+
 ## Log Entry: 2026-11-23 (Prompt V Adversarial Audit Resolved - Offline Phase Fully Hardened)
 
 ### What Changed:

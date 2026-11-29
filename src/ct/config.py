@@ -79,6 +79,14 @@ class Config:
     usage_gap_expected_idle_sec: float = 900.0
     usage_gap_multiplier: float = 1.5
 
+    # Condense / Kafka streaming parameters (credentials via env CT_KAFKA_PASSWORD)
+    kafka_bootstrap_servers: str = "20.219.168.118:9093"
+    kafka_security_protocol: str = "SASL_PLAINTEXT"
+    kafka_sasl_mechanism: str = "SCRAM-SHA-512"
+    kafka_username: str = "auniqueteamname"
+    kafka_topic_prefix: str = "auniqueteamname_"
+    late_event_tolerance_sec: float = 60.0
+
     # Parameters not specified in spec are explicitly set to None (tracked in PROGRESS.md)
     unspecified_param_example: Optional[Any] = None
 
